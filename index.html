@@ -35,6 +35,8 @@ input,textarea{width:100%;padding:10px;margin-top:8px;border:1px solid var(--lin
 .btn{display:block;text-align:center;text-decoration:none;font-weight:700;padding:14px;border-radius:12px;margin-top:10px;color:#fff;border:0;width:100%;font-size:16px;cursor:pointer}
 .wa{background:#1fa855}.pay{background:var(--accent)}.cp{background:var(--card);color:var(--text);border:1px solid var(--line)}
 .dis{opacity:.4;pointer-events:none}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.app{padding:13px 6px;border-radius:10px;border:1px solid var(--accent);background:var(--card);color:var(--accent);font-weight:700;font-size:15px;cursor:pointer}
 .step{font-size:13px;color:var(--mute);margin:14px 0 0}
 .note{font-size:12px;color:var(--mute);text-align:center;margin:12px 0}
 #pi{display:none;text-align:center;margin-top:12px}
@@ -62,11 +64,17 @@ input,textarea{width:100%;padding:10px;margin-top:8px;border:1px solid var(--lin
 <p class="step">Step 1: send your order to us</p>
 <a id="wa" class="btn wa dis" target="_blank" rel="noopener">Send order on WhatsApp</a>
 <p class="step">Step 2: pay the exact amount</p>
-<a id="pay" class="btn pay dis">Pay via UPI</a>
+<div id="payrow" class="dis"><div id="pamt" style="font-weight:700;font-size:18px"></div>
+<div class="apps">
+<button type="button" class="app" data-app="phonepe">PhonePe</button>
+<button type="button" class="app" data-app="gpay">GPay</button>
+<button type="button" class="app" data-app="paytm">Paytm</button>
+<button type="button" class="app" data-app="any">Other UPI app</button>
+</div></div>
 <div id="pi">
 <div id="qr"></div>
 <div style="margin-top:6px">Pay <b id="pa"></b> to <b id="pu"></b></div>
-<div class="desc">If your UPI app didn’t open, scan this QR from another phone, or copy the UPI ID below.</div>
+<div class="desc">If the app didn’t open (not installed?), scan this QR from another phone, or copy the UPI ID below.</div>
 </div>
 <button id="cp" class="btn cp" type="button"></button>
 <p class="note">After paying, send us the payment screenshot on WhatsApp. Order ID: <b id="oid"></b></p>
@@ -180,22 +188,26 @@ function upd(){
   $("wa").href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
   var upiLink = "upi://pay?pa=" + CONFIG.upi + "&pn=" + encodeURIComponent(CONFIG.shopName.replace(/^[^\w]+/,"")) +
     "&am=" + tot + "&cu=INR&tn=" + encodeURIComponent("Order " + oid);
-  $("pay").href = upiLink;
-  $("pay").textContent = "Pay ₹" + tot + " via UPI";
+  $("pamt").textContent = "Pay ₹" + tot + " with:";
   $("wa").classList.toggle("dis", !(tot > 0 && nm && ad));
-  $("pay").classList.toggle("dis", !(tot > 0));
+  $("payrow").classList.toggle("dis", !(tot > 0));
   $("pi").dataset.link = upiLink;
   $("pi").dataset.amt = "₹" + tot;
 }
 
-$("pay").addEventListener("click", function(){
-  /* let the link try to open the UPI app, and show QR + manual details as backup */
+var PKG = {phonepe:"com.phonepe.app", gpay:"com.google.android.apps.nbu.paisa.user", paytm:"net.one97.paytm"};
+var SCH = {phonepe:"phonepe://pay?", gpay:"gpay://upi/pay?", paytm:"paytmmp://pay?", any:"upi://pay?"};
+var isAndroid = /android/i.test(navigator.userAgent);
+document.querySelector(".apps").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if (!b) return;
+  var app = b.dataset.app, link = $("pi").dataset.link, qs = link.split("?")[1], url;
+  if (app !== "any" && isAndroid) url = "intent://pay?" + qs + "#Intent;scheme=upi;package=" + PKG[app] + ";end";
+  else url = SCH[app] + qs;
+  /* show QR + manual details as backup in case the app doesn't open */
   $("pa").textContent = $("pi").dataset.amt;
-  try {
-    var qr = qrcode(0, "M"); qr.addData($("pi").dataset.link); qr.make();
-    $("qr").innerHTML = qr.createSvgTag(5);
-  } catch(e) {}
+  try { var qr = qrcode(0, "M"); qr.addData(link); qr.make(); $("qr").innerHTML = qr.createSvgTag(5); } catch(x) {}
   $("pi").style.display = "block";
+  window.location.href = url;
 });
 
 $("cp").addEventListener("click", function(){
